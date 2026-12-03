@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Matar ou Morrer — Protótipo</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:Arial,sans-serif;color:#fff}
+  #game{display:block;width:100%;height:100%;touch-action:none}
+  #hud{position:fixed;inset:0;pointer-events:none}
+  .panel{background:#101820c9;border:1px solid #ffffff38;border-radius:12px;padding:9px 12px;text-shadow:0 1px 2px #000}
+  #brand{position:absolute;top:12px;left:12px;font-weight:900;letter-spacing:1px;font-size:15px}
+  #stats{position:absolute;top:12px;right:12px;text-align:right;font-size:13px;line-height:1.55}
+  #help{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-size:12px;text-align:center;max-width:48vw}
+  #bottom{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+  button{border:1px solid #ffffff66;border-radius:11px;background:#17242ddd;color:white;padding:11px 13px;font-weight:bold;font-size:13px}
+  button:active{background:#456b4d}
+  #joystick{position:absolute;left:22px;bottom:25px;width:116px;height:116px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff55;pointer-events:auto;touch-action:none}
+  #stick{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:#d7e5dccc;border:2px solid #fff}
+  #fire{position:absolute;right:25px;bottom:38px;width:76px;height:76px;border-radius:50%;background:#8b3b32dd;pointer-events:auto;touch-action:none}
+  #message{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);font-size:20px;font-weight:900;text-align:center;text-shadow:0 2px 5px #000;display:none}
+  @media(min-width:800px){#joystick,#fire{opacity:.55} #help{max-width:none}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="brand" class="panel">MATAR OU MORRER <span style="color:#a9c79c">• TESTE 01</span></div>
+  <div id="help" class="panel">WASD / setas para mover • Espaço para pulso • V para trocar câmera</div>
+  <div id="stats" class="panel">VIDA: <span id="hp">100</span><br>DRONES: <span id="bots">4</span><br>CÂMERA: <span id="cam">3ª pessoa</span></div>
+  <div id="joystick"><div id="stick"></div></div>
+  <button id="fire">PULSO</button>
+  <div id="bottom"><button id="cameraBtn">TROCAR CÂMERA</button><button id="restart">REINICIAR</button></div>
+  <div id="message"></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+ const canvas=document.getElementById('game');
+ if(!window.THREE){document.getElementById('message').style.display='block';document.getElementById('message').innerHTML='Não foi possível carregar o motor 3D.<br>Verifique a internet e recarregue.';return;}
+ const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bb3ad); scene.fog=new THREE.Fog(0x9bb3ad,38,115);
+ const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,180);
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight);
+ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ scene.add(new THREE.HemisphereLight(0xddeeff,0x526044,1.15));
+ const sun=new THREE.DirectionalLight(0xfff0d4,1.45); sun.position.set(-25,40,20); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(150,150),new THREE.MeshStandardMaterial({color:0x657c54,roughness:1})); ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+ // trilhas e pequenas áreas de terreno
+ const path=new THREE.Mesh(new THREE.PlaneGeometry(18,150),new THREE.MeshStandardMaterial({color:0x8a8068,roughness:1})); path.rotation.x=-Math.PI/2; path.position.y=.02; path.position.x=7; scene.add(path);
+ const mats=[0x737b76,0x8c8b7d,0x656d70].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.95}));
+ function building(x,z,w,h,d){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mats[Math.floor(Math.random()*mats.length)]);b.position.set(x,h/2,z);b.castShadow=true;b.receiveShadow=true;scene.add(b);
+   const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.3,.25,d+.3),new THREE.MeshStandardMaterial({color:0x424b4a}));roof.position.set(x,h+.12,z);scene.add(roof);}
+ building(-10,-13,9,5,8); building(9,-17,7,4,8); building(17,5,8,6,7); building(-17,12,10,4,8); building(3,22,9,5,7);
+ function tree(x,z,s=1){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.28*s,2*s,7),new THREE.MeshStandardMaterial({color:0x594331}));trunk.position.set(x,s,z);trunk.castShadow=true;scene.add(trunk);
+ const crown=new THREE.Mesh(new THREE.ConeGeometry(1.25*s,3.2*s,7),new THREE.MeshStandardMaterial({color:0x294d35,roughness:1}));crown.position.set(x,3*s,z);crown.castShadow=true;scene.add(crown);}
+ for(let i=0;i<65;i++){let x=(Math.random()-.5)*115,z=(Math.random()-.5)*115;if(Math.abs(x)>23||Math.abs(z)>27)tree(x,z,.7+Math.random()*.7);}
+ // limite visual da zona segura
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(42,.22,8,120),new THREE.MeshBasicMaterial({color:0x7de0c2}));ring.rotation.x=Math.PI/2;ring.position.y=.12;scene.add(ring);
+ // jogador estilizado (sem detalhes realistas de armamento)
+ const player=new THREE.Group(); scene.add(player);
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.85,4,8),new THREE.MeshStandardMaterial({color:0x435b43,roughness:.9}));body.position.y=1.1;body.castShadow=true;player.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.32,12,10),new THREE.MeshStandardMaterial({color:0xb88f70}));head.position.y=1.95;head.castShadow=true;player.add(head);
+ const pack=new THREE.Mesh(new THREE.BoxGeometry(.58,.72,.3),new THREE.MeshStandardMaterial({color:0x303d32}));pack.position.set(0,1.15,.42);player.add(pack);
+ player.position.set(0,0,0);
+ // drones de treino
+ const bots=[]; const botMat=new THREE.MeshStandardMaterial({color:0x9d5542,roughness:.75});
+ for(let i=0;i<4;i++){const g=new THREE.Group();const core=new THREE.Mesh(new THREE.DodecahedronGeometry(.65,0),botMat);core.position.y=1;core.castShadow=true;g.add(core);
+ const eye=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:0xffd27b}));eye.position.set(0,1.05,-.58);g.add(eye);g.position.set(-14+i*9,0,-20+(i%2)*11);scene.add(g);bots.push({g,hp:2,phase:i});}
+ const pulses=[]; let firstPerson=false, hp=100, ended=false, last=performance.now(); let move={x:0,y:0}; const keys={};
+ addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='v')toggleCamera();if(e.code==='Space'){e.preventDefault();fire();}});
+ addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+ function toggleCamera(){firstPerson=!firstPerson;document.getElementById('cam').textContent=firstPerson?'1ª pessoa':'3ª pessoa';}
+ document.getElementById('cameraBtn').onclick=toggleCamera;
+ document.getElementById('restart').onclick=()=>location.reload();
+ function fire(){if(ended)return;const p=new THREE.Mesh(new THREE.SphereGeometry(.16,8,8),new THREE.MeshBasicMaterial({color:0x9cf5dc}));const dir=new THREE.Vector3(Math.sin(player.rotation.y),0,-Math.cos(player.rotation.y));p.position.copy(player.position).add(new THREE.Vector3(0,1.45,0)).add(dir.clone().multiplyScalar(.9));p.userData={v:dir.multiplyScalar(30),life:1.7};scene.add(p);pulses.push(p);}
+ document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire();});
+ // joystick touch
+ const joy=document.getElementById('joystick'),stick=document.getElementById('stick');let joyId=null;
+ joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);joyMove(e);});
+ joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyMove(e);});
+ function joyMove(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const len=Math.hypot(dx,dy),max=38;if(len>max){dx=dx/len*max;dy=dy/len*max;}move.x=dx/max;move.y=dy/max;stick.style.transform=`translate(${dx}px,${dy}px)`;}
+ function joyEnd(e){if(e.pointerId===joyId){joyId=null;move={x:0,y:0};stick.style.transform='translate(0,0)';}}
+ joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+ function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;if(ended){renderer.render(scene,camera);return;}
+ let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+move.x;
+ let z=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+move.y;
+ const len=Math.hypot(x,z);if(len>1){x/=len;z/=len;}
+ if(len>.05){player.position.x+=x*8*dt;player.position.z+=z*8*dt;player.rotation.y=Math.atan2(x,-z);}
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-62,62);player.position.z=THREE.MathUtils.clamp(player.position.z,-62,62);
+ // câmera terceira pessoa ou primeira pessoa
+ if(firstPerson){camera.position.set(player.position.x,player.position.y+2.05,player.position.z);camera.rotation.set(0,player.rotation.y,0);}
+ else{const behind=new THREE.Vector3(Math.sin(player.rotation.y)*7,4.2,Math.cos(player.rotation.y)*7);const target=new THREE.Vector3(player.position.x,1.25,player.position.z);camera.position.lerp(target.clone().add(behind),.12);camera.lookAt(target);}
+ // bots aproximam-se de forma simples e arcade
+ bots.forEach((b)=>{if(b.hp<=0)return;const dx=player.position.x-b.g.position.x,dz=player.position.z-b.g.position.z,d=Math.hypot(dx,dz);if(d>3){b.g.position.x+=dx/d*1.4*dt;b.g.position.z+=dz/d*1.4*dt;}b.g.rotation.y=Math.atan2(dx,dz);b.g.position.y=Math.sin(now*.003+b.phase)*.12;if(d<2.2){hp=Math.max(0,hp-5*dt);}});
+ pulses.forEach((p,i)=>{p.position.addScaledVector(p.userData.v,dt);p.userData.life-=dt;
+   bots.forEach(b=>{if(b.hp>0&&p.position.distanceTo(new THREE.Vector3(b.g.position.x,b.g.position.y+1,b.g.position.z))<1){b.hp--;p.userData.life=0;if(b.hp<=0){scene.remove(b.g);document.getElementById('bots').textContent=bots.filter(q=>q.hp>0).length;}}});
+   if(p.userData.life<=0){scene.remove(p);pulses.splice(i,1);}
+ });
+ document.getElementById('hp').textContent=Math.ceil(hp);
+ if(hp<=0){ended=true;show('FIM DE JOGO','Toque em REINICIAR para tentar novamente.');}
+ if(bots.every(b=>b.hp<=0)){ended=true;show('VITÓRIA!','Você venceu o treino da ilha.');}
+ renderer.render(scene,camera);
+ }
+ function show(a,b){const m=document.getElementById('message');m.style.display='block';m.innerHTML=a+'<br><span style="font-size:13px;font-weight:normal">'+b+'</span>';}
+ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+ requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
